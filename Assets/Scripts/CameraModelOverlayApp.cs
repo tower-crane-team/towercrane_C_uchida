@@ -22,10 +22,9 @@ public class CameraModelOverlayApp : MonoBehaviour
     private RawImage cameraImage;
     private RectTransform placementHandle;
     private RectTransform placementAreaRect;
-    private Slider depthSlider;
     private Camera mainCamera;
     private GameObject spawnedModel;
-    private Vector2 placementAreaSize = new Vector2(320f, 320f);
+    private Text statusLabel;
 
     private void Awake()
     {
@@ -79,7 +78,9 @@ public class CameraModelOverlayApp : MonoBehaviour
         GameObject canvasObject = new GameObject("Runtime Canvas");
         Canvas canvas = canvasObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvasObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
         canvasObject.AddComponent<GraphicRaycaster>();
         DontDestroyOnLoad(canvasObject);
 
@@ -94,6 +95,7 @@ public class CameraModelOverlayApp : MonoBehaviour
         CreateBackgroundImage(canvas.transform);
         CreateControlPanel(canvas.transform);
         CreatePlacementPanel(canvas.transform);
+        CreateStatusLabel(canvas.transform);
     }
 
     private void CreateBackgroundImage(Transform parent)
@@ -111,10 +113,10 @@ public class CameraModelOverlayApp : MonoBehaviour
 
     private void CreateControlPanel(Transform parent)
     {
-        GameObject panelObject = CreatePanel(parent, new Vector2(340f, 170f), new Vector2(20f, 20f), new Vector2(0f, 0f));
+        GameObject panelObject = CreatePanel(parent, new Vector2(380f, 210f), new Vector2(24f, 24f), new Vector2(0f, 0f));
         VerticalLayoutGroup layout = panelObject.AddComponent<VerticalLayoutGroup>();
-        layout.spacing = 10f;
-        layout.padding = new RectOffset(16, 16, 16, 16);
+        layout.spacing = 12f;
+        layout.padding = new RectOffset(18, 18, 18, 18);
         layout.childAlignment = TextAnchor.UpperCenter;
         layout.childControlHeight = false;
         layout.childForceExpandHeight = false;
@@ -122,7 +124,7 @@ public class CameraModelOverlayApp : MonoBehaviour
         AddButton(panelObject.transform, "モデル表示", ShowModel, new Color(0.18f, 0.65f, 0.2f, 0.95f));
         AddButton(panelObject.transform, "モデルを消す", HideModel, new Color(0.78f, 0.18f, 0.18f, 0.95f));
 
-        depthSlider = AddSlider(panelObject.transform, "奥行き", depthRangeMin, depthRangeMax, placementDepth, value =>
+        AddSlider(panelObject.transform, "奥行き", depthRangeMin, depthRangeMax, placementDepth, value =>
         {
             placementDepth = value;
             UpdateSpawnedModelTransform();
@@ -138,20 +140,20 @@ public class CameraModelOverlayApp : MonoBehaviour
         panelRect.offsetMin = Vector2.zero;
         panelRect.offsetMax = Vector2.zero;
         Image panelImage = panelObject.GetComponent<Image>();
-        panelImage.color = new Color(0f, 0f, 0f, 0.02f);
+        panelImage.color = new Color(0f, 0f, 0f, 0.03f);
 
         GameObject labelObject = new GameObject("Label");
         labelObject.transform.SetParent(panelObject.transform, false);
         Text label = labelObject.AddComponent<Text>();
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.text = "位置をドラッグ";
+        label.text = "画面をドラッグして位置を決定";
         label.alignment = TextAnchor.UpperCenter;
         label.color = Color.white;
         RectTransform labelRect = label.rectTransform;
         labelRect.anchorMin = new Vector2(0.5f, 1f);
         labelRect.anchorMax = new Vector2(0.5f, 1f);
         labelRect.pivot = new Vector2(0.5f, 1f);
-        labelRect.sizeDelta = new Vector2(260f, 28f);
+        labelRect.sizeDelta = new Vector2(520f, 28f);
         labelRect.anchoredPosition = new Vector2(0f, -12f);
 
         GameObject handleObject = new GameObject("Handle");
@@ -292,12 +294,14 @@ public class CameraModelOverlayApp : MonoBehaviour
     {
         if (WebCamTexture.devices.Length == 0)
         {
+            UpdateStatus("カメラデバイスが見つかりません");
             return;
         }
 
         webcamTexture = new WebCamTexture(WebCamTexture.devices[0].name);
         webcamTexture.Play();
         cameraImage.texture = webcamTexture;
+        UpdateStatus("カメラ映像を表示中");
     }
 
     private void ShowModel()
@@ -306,6 +310,7 @@ public class CameraModelOverlayApp : MonoBehaviour
         {
             spawnedModel.SetActive(true);
             UpdateSpawnedModelTransform();
+            UpdateStatus("モデルを表示しました");
             return;
         }
 
@@ -318,6 +323,7 @@ public class CameraModelOverlayApp : MonoBehaviour
         spawnedModel = Instantiate(modelPrefab);
         spawnedModel.name = modelPrefab.name;
         UpdateSpawnedModelTransform();
+        UpdateStatus("モデルを表示しました");
     }
 
     private void SpawnFallbackModel()
@@ -326,6 +332,7 @@ public class CameraModelOverlayApp : MonoBehaviour
         spawnedModel.name = "Placeholder Model";
         spawnedModel.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
         UpdateSpawnedModelTransform();
+        UpdateStatus("FBXが見つからないため仮モデルを表示しています");
     }
 
     private void HideModel()
@@ -333,6 +340,7 @@ public class CameraModelOverlayApp : MonoBehaviour
         if (spawnedModel != null)
         {
             spawnedModel.SetActive(false);
+            UpdateStatus("モデルを非表示にしました");
         }
     }
 
@@ -354,8 +362,37 @@ public class CameraModelOverlayApp : MonoBehaviour
             return;
         }
 
-        Vector2 centered = (placementNormalized - new Vector2(0.5f, 0.5f)) * new Vector2(Screen.width, Screen.height);
+        Vector2 centered = new Vector2(
+            (placementNormalized.x - 0.5f) * Screen.width,
+            (placementNormalized.y - 0.5f) * Screen.height);
         placementHandle.anchoredPosition = centered;
+    }
+
+    private void CreateStatusLabel(Transform parent)
+    {
+        GameObject labelObject = new GameObject("Status Label");
+        labelObject.transform.SetParent(parent, false);
+        statusLabel = labelObject.AddComponent<Text>();
+        statusLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        statusLabel.fontSize = 22;
+        statusLabel.color = new Color(1f, 1f, 1f, 0.92f);
+        statusLabel.alignment = TextAnchor.UpperLeft;
+        statusLabel.text = "カメラ映像を起動中...";
+
+        RectTransform rect = statusLabel.rectTransform;
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(24f, -252f);
+        rect.sizeDelta = new Vector2(920f, 40f);
+    }
+
+    private void UpdateStatus(string message)
+    {
+        if (statusLabel != null)
+        {
+            statusLabel.text = message;
+        }
     }
 
     private void UpdateSpawnedModelTransform()
