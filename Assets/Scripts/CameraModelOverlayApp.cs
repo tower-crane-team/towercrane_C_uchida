@@ -8,7 +8,7 @@ public class CameraModelOverlayApp : MonoBehaviour
 {
     [Header("Model Source")]
     [SerializeField] private GameObject modelPrefab;
-    [SerializeField] private string resourcesModelPath = "Models/AllAssembly";
+    [SerializeField] private string resourcesModelPath = "AllAssembly";
 
     [Header("Placement")]
     [SerializeField] private Vector2 placementNormalized = new Vector2(0.5f, 0.5f);
@@ -21,6 +21,7 @@ public class CameraModelOverlayApp : MonoBehaviour
     private WebCamTexture webcamTexture;
     private RawImage cameraImage;
     private RectTransform placementHandle;
+    private RectTransform placementAreaRect;
     private Slider depthSlider;
     private Camera mainCamera;
     private GameObject spawnedModel;
@@ -56,6 +57,10 @@ public class CameraModelOverlayApp : MonoBehaviour
         }
 
         modelPrefab = Resources.Load<GameObject>(resourcesModelPath);
+        if (modelPrefab == null)
+        {
+            modelPrefab = Resources.Load<GameObject>("Models/AllAssembly");
+        }
     }
 
     private void BuildRuntimeUI()
@@ -114,8 +119,8 @@ public class CameraModelOverlayApp : MonoBehaviour
         layout.childControlHeight = false;
         layout.childForceExpandHeight = false;
 
-        AddButton(panelObject.transform, "モデル表示", ShowModel);
-        AddButton(panelObject.transform, "モデルを消す", HideModel);
+        AddButton(panelObject.transform, "モデル表示", ShowModel, new Color(0.18f, 0.65f, 0.2f, 0.95f));
+        AddButton(panelObject.transform, "モデルを消す", HideModel, new Color(0.78f, 0.18f, 0.18f, 0.95f));
 
         depthSlider = AddSlider(panelObject.transform, "奥行き", depthRangeMin, depthRangeMax, placementDepth, value =>
         {
@@ -126,36 +131,42 @@ public class CameraModelOverlayApp : MonoBehaviour
 
     private void CreatePlacementPanel(Transform parent)
     {
-        GameObject panelObject = CreatePanel(parent, placementAreaSize, new Vector2(-20f, 20f), new Vector2(1f, 0f));
+        GameObject panelObject = CreatePanel(parent, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f));
+        RectTransform panelRect = panelObject.GetComponent<RectTransform>();
+        panelRect.anchorMin = Vector2.zero;
+        panelRect.anchorMax = Vector2.one;
+        panelRect.offsetMin = Vector2.zero;
+        panelRect.offsetMax = Vector2.zero;
         Image panelImage = panelObject.GetComponent<Image>();
-        panelImage.color = new Color(0.08f, 0.08f, 0.1f, 0.75f);
+        panelImage.color = new Color(0f, 0f, 0f, 0.02f);
 
         GameObject labelObject = new GameObject("Label");
         labelObject.transform.SetParent(panelObject.transform, false);
         Text label = labelObject.AddComponent<Text>();
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.text = "位置";
+        label.text = "位置をドラッグ";
         label.alignment = TextAnchor.UpperCenter;
         label.color = Color.white;
         RectTransform labelRect = label.rectTransform;
-        labelRect.anchorMin = new Vector2(0f, 1f);
-        labelRect.anchorMax = new Vector2(1f, 1f);
+        labelRect.anchorMin = new Vector2(0.5f, 1f);
+        labelRect.anchorMax = new Vector2(0.5f, 1f);
         labelRect.pivot = new Vector2(0.5f, 1f);
-        labelRect.sizeDelta = new Vector2(0f, 28f);
-        labelRect.anchoredPosition = new Vector2(0f, -8f);
+        labelRect.sizeDelta = new Vector2(260f, 28f);
+        labelRect.anchoredPosition = new Vector2(0f, -12f);
 
         GameObject handleObject = new GameObject("Handle");
         handleObject.transform.SetParent(panelObject.transform, false);
         Image handleImage = handleObject.AddComponent<Image>();
         handleImage.color = new Color(0.95f, 0.72f, 0.2f, 1f);
         placementHandle = handleImage.rectTransform;
+        placementAreaRect = panelRect;
         placementHandle.sizeDelta = new Vector2(28f, 28f);
         placementHandle.anchorMin = new Vector2(0.5f, 0.5f);
         placementHandle.anchorMax = new Vector2(0.5f, 0.5f);
         placementHandle.pivot = new Vector2(0.5f, 0.5f);
 
-        DraggableHandle draggable = handleObject.AddComponent<DraggableHandle>();
-        draggable.Initialize(placementHandle, panelObject.GetComponent<RectTransform>(), OnPlacementChanged);
+        DraggableHandle draggable = panelObject.AddComponent<DraggableHandle>();
+        draggable.Initialize(placementHandle, placementAreaRect, OnPlacementChanged);
 
         ApplyPlacementHandleVisual();
     }
@@ -177,12 +188,12 @@ public class CameraModelOverlayApp : MonoBehaviour
         return panelObject;
     }
 
-    private Button AddButton(Transform parent, string labelText, Action onClick)
+    private Button AddButton(Transform parent, string labelText, Action onClick, Color buttonColor)
     {
         GameObject buttonObject = new GameObject(labelText);
         buttonObject.transform.SetParent(parent, false);
         Image image = buttonObject.AddComponent<Image>();
-        image.color = new Color(0.2f, 0.2f, 0.22f, 0.95f);
+        image.color = buttonColor;
         Button button = buttonObject.AddComponent<Button>();
 
         Text label = CreateText(buttonObject.transform, labelText, 26f);
@@ -343,7 +354,7 @@ public class CameraModelOverlayApp : MonoBehaviour
             return;
         }
 
-        Vector2 centered = (placementNormalized - new Vector2(0.5f, 0.5f)) * placementAreaSize;
+        Vector2 centered = (placementNormalized - new Vector2(0.5f, 0.5f)) * new Vector2(Screen.width, Screen.height);
         placementHandle.anchoredPosition = centered;
     }
 
