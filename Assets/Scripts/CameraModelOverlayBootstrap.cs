@@ -5,12 +5,12 @@ public static class CameraModelOverlayBootstrap
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void CreateIfMissing()
     {
-        if (Object.FindFirstObjectByType<CameraModelOverlayApp>() != null)
+        if (Object.FindFirstObjectByType<ARModelViewer>() != null)
         {
             return;
         }
 
-        GameObject root = new GameObject("Camera Model Overlay App");
-        root.AddComponent<CameraModelOverlayApp>();
+        GameObject root = new GameObject("AR Model Viewer");
+        root.AddComponent<ARModelViewer>();
     }
 }
